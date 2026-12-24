@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS Journey — Interactive 4K Visualizer</title>
+<style>
+:root{--bg:#070b14;--panel:#101827;--panel2:#0c1422;--line:#26364c;--text:#edf4ff;--muted:#93a6c0;--gold:#ffc857;--cyan:#54d6ff;--green:#61e6a5;--pink:#ff82ad}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 38%,#14233a 0%,#0a1220 48%,#050810 100%)}
+.app{height:100%;display:flex;flex-direction:column;padding:clamp(12px,2vw,34px);gap:clamp(10px,1.3vw,22px);max-width:2560px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:13px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#1c9dca,#625ce7);display:grid;place-items:center;font-weight:900;font-size:21px;box-shadow:0 0 30px #39c9ff35}
+h1{font-size:clamp(19px,2vw,34px);margin:0;letter-spacing:-.04em}.sub{font-size:clamp(10px,.9vw,14px);color:var(--muted);margin-top:3px}
+.topright{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.pill{border:1px solid #2d4059;background:#101b2b;padding:8px 12px;border-radius:999px}
+main{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:14px}
+.stage{position:relative;min-height:0;border:1px solid #263850;border-radius:22px;background:linear-gradient(180deg,#0d1726eF,#09111df5);overflow:hidden;box-shadow:0 24px 80px #0007}
+.stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#29405b18 1px,transparent 1px),linear-gradient(90deg,#29405b18 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,#000 20%,transparent 95%);pointer-events:none}
+.stagehead{position:absolute;z-index:2;top:18px;left:22px;right:22px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.stagehead strong{font-size:clamp(12px,1.1vw,17px);letter-spacing:.02em}
+.status{font-size:12px;color:var(--cyan);background:#102638;border:1px solid #23506a;padding:7px 11px;border-radius:999px}
+svg{width:100%;height:100%;display:block;position:relative;z-index:1}
+.route{fill:none;stroke:#31445d;stroke-width:3;stroke-linecap:round;stroke-dasharray:7 10}
+.route.active{stroke:#4fcdf5;stroke-width:4;filter:drop-shadow(0 0 7px #35caff)}
+.node{cursor:pointer}.node .card{fill:#111f31;stroke:#354b65;stroke-width:2;transition:.25s}.node.active .card{stroke:var(--cyan);stroke-width:3;filter:drop-shadow(0 0 15px #39caff55)}.node.done .card{stroke:var(--green)}
+.node text{font-family:inherit;pointer-events:none}.node .name{fill:#f1f6ff;font-size:19px;font-weight:750}.node .desc{fill:#9eb1c9;font-size:12px}.node .glyph{fill:#55d6ff;font-size:25px;font-weight:800}
+.packet{fill:var(--gold);stroke:#fff0bd;stroke-width:3;filter:drop-shadow(0 0 12px #ffc857);opacity:0}
+.packet.visible{opacity:1}
+.callout{position:absolute;left:22px;bottom:18px;max-width:min(480px,48%);padding:12px 15px;background:#0c1726eF;border:1px solid #2c4058;border-radius:13px;z-index:3}
+.callout .kicker{font-size:10px;letter-spacing:.14em;color:var(--cyan);font-weight:800;text-transform:uppercase}
+.callout p{margin:5px 0 0;color:#d6e2f1;font-size:clamp(11px,1vw,15px);line-height:1.45}
+.sidehint{position:absolute;right:22px;bottom:20px;color:#7f93ad;font-size:11px;z-index:2}
+.controls{display:grid;grid-template-columns:minmax(210px,1.1fr) auto minmax(220px,1fr);align-items:center;gap:14px;padding:14px 16px;border:1px solid #263850;border-radius:18px;background:#0d1725}
+.domainbox label{display:block;font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}
+.domainrow{display:flex;gap:8px}.domainrow input{min-width:0;flex:1;background:#07101d;border:1px solid #344a64;border-radius:10px;color:white;padding:10px 12px;font-size:14px;outline:none}.domainrow input:focus{border-color:var(--cyan)}
+button{border:1px solid #35506c;background:#17283d;color:#eaf5ff;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;transition:.2s}button:hover{background:#203a55;border-color:#5acdf4}button.primary{background:linear-gradient(135deg,#087fae,#5157cb);border:0;color:white}button:disabled{opacity:.4;cursor:not-allowed}
+.actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.progressbox{min-width:0}.progresslabel{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:8px}.bar{height:7px;border-radius:9px;background:#1c2b3e;overflow:hidden}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#36c8f4,#7b83ff);border-radius:9px;transition:width .3s}
+footer{font-size:10px;color:#71849d;text-align:right;padding-right:4px}
+@media(max-width:760px){.app{padding:10px;gap:9px}.topright{display:none}.controls{grid-template-columns:1fr;gap:10px;padding:11px}.actions{justify-content:flex-start}.callout{max-width:70%;bottom:12px;left:12px}.sidehint{right:12px;bottom:16px;font-size:9px}.stagehead{top:12px;left:12px;right:12px}.stage{border-radius:15px}.node .name{font-size:22px}.node .desc{font-size:14px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="brand"><div class="logo">DNS</div><div><h1>The DNS Journey</h1><div class="sub">Watch how a domain name becomes an IP address</div></div></div>
+ <div class="topright"><span class="pill">INTERACTIVE VISUALIZATION</span><span class="pill">4K-ready layout</span></div>
+</header>
+<main>
+<section class="stage" aria-label="Animated DNS network">
+ <div class="stagehead"><strong id="stageTitle">A browser needs to find a website</strong><span class="status" id="status">READY TO RESOLVE</span></div>
+ <svg viewBox="0 0 1400 700" preserveAspectRatio="xMidYMid meet" role="img" aria-label="DNS resolution path from browser to resolver, root, TLD and authoritative DNS">
+  <defs>
+   <linearGradient id="blue" x1="0" x2="1"><stop stop-color="#1d9bc9"/><stop offset="1" stop-color="#555ee0"/></linearGradient>
+   <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <!-- request path -->
+  <path id="p0" class="route" d="M190 355 L390 355"/>
+  <path id="p1" class="route" d="M510 355 Q590 355 650 230"/>
+  <path id="p2" class="route" d="M770 230 Q850 230 930 355"/>
+  <path id="p3" class="route" d="M1050 355 L1210 355"/>
+  <path id="returnPath" class="route" d="M1210 410 Q700 640 190 410"/>
+  <!-- nodes -->
+  <g class="node" id="n0" transform="translate(70 285)" data-step="0">
+   <rect class="card" width="190" height="140" rx="18"/>
+   <text class="glyph" x="95" y="48" text-anchor="middle">▣</text><text class="name" x="95" y="83" text-anchor="middle">Your device</text><text class="desc" x="95" y="108" text-anchor="middle">Browser / laptop</text>
+  </g>
+  <g class="node" id="n1" transform="translate(330 285)" data-step="1">
+   <rect class="card" width="210" height="140" rx="18"/>
+   <text class="glyph" x="105" y="48" text-anchor="middle">↔</text><text class="name" x="105" y="83" text-anchor="middle">DNS resolver</text><text class="desc" x="105" y="108" text-anchor="middle">Finds the answer</text>
+  </g>
+  <g class="node" id="n2" transform="translate(600 160)" data-step="2">
+   <rect class="card" width="190" height="140" rx="18"/>
+   <text class="glyph" x="95" y="48" text-anchor="middle">◎</text><text class="name" x="95" y="83" text-anchor="middle">Root server</text><text class="desc" x="95" y="108" text-anchor="middle">Points to .com</text>
+  </g>
+  <g class="node" id="n3" transform="translate(870 285)" data-step="3">
+   <rect class="card" width="210" height="140" rx="18"/>
+   <text class="glyph" x="105" y="48" text-anchor="middle">.com</text><text class="name" x="105" y="83" text-anchor="middle">TLD server</text><text class="desc" x="105" y="108" text-anchor="middle">Points to YouTube DNS</text>
+  </g>
+  <g class="node" id="n4" transform="translate(1150 285)" data-step="4">
+   <rect class="card" width="210" height="140" rx="18"/>
+   <text class="glyph" x="105" y="48" text-anchor="middle">✦</text><text class="name" x="105" y="83" text-anchor="middle">Authoritative</text><text class="desc" x="105" y="108" text-anchor="middle">Knows the IP record</text>
+  </g>
+  <circle id="packet" class="packet" cx="0" cy="0" r="10"/>
+  <g id="answer" opacity="0" transform="translate(500 545)">
+   <rect width="400" height="74" rx="16" fill="#102b29" stroke="#3baf83" stroke-width="2"/>
+   <text x="20" y="28" fill="#75edb6" font-size="13" font-weight="800">ANSWER RECEIVED</text>
+   <text id="answerText" x="20" y="53" fill="#e9fff5" font-size="20" font-weight="750">youtube.com → 142.250.x.x</text>
+  </g>
+  <text x="700" y="675" text-anchor="middle" fill="#7188a5" font-size="13">Simplified educational model · DNS referrals shown step by step</text>
+ </svg>
+ <div class="callout"><div class="kicker" id="calloutKicker">STEP 0 · START</div><p id="calloutText">Enter a domain and press Resolve. A browser needs an IP address before it can contact the website's server.</p></div>
+ <div class="sidehint">Tap a server card for its role</div>
+</section>
+<section class="controls">
+ <div class="domainbox"><label for="domain">Website domain</label><div class="domainrow"><input id="domain" value="youtube.com" spellcheck="false" aria-label="Website domain"><button class="primary" id="resolve">Resolve</button></div></div>
+ <div class="actions"><button id="back" disabled>← Back</button><button id="play" class="primary">▶ Play</button><button id="next">Next →</button><button id="reset">↺ Reset</button></div>
+ <div class="progressbox"><div class="progresslabel"><span id="progressText">Step 0 of 6</span><span id="progressPct">0%</span></div><div class="bar"><span id="progressBar"></span></div></div>
+</section>
+</main>
+<footer>Illustrative simulation — it does not perform a live DNS lookup. Designed to scale with your display.</footer>
+</div>
+<script>
+const steps=[
+ {title:"A browser needs to find a website",status:"READY TO RESOLVE",k:"STEP 0 · START",t:"Enter a domain and press Resolve. A browser needs an IP address before it can contact the website's server.",node:0,path:null,x:0,y:0},
+ {title:"Your device asks a DNS resolver",status:"QUERY SENT",k:"STEP 1 · DEVICE → RESOLVER",t:"Your browser or operating system checks its local DNS cache. If it needs an answer, it asks a recursive DNS resolver.",node:1,path:"M190 355 L390 355",x:300,y:355},
+ {title:"The resolver asks the Root server",status:"ROOT REFERRAL",k:"STEP 2 · ROOT SERVER",t:"If the resolver has no cached answer, it asks a Root DNS server. The Root server does not know YouTube's IP; it points the resolver toward the .com DNS servers.",node:2,path:"M510 355 Q590 355 650 230",x:580,y:292},
+ {title:"The .com TLD server is asked",status:"TLD REFERRAL",k:"STEP 3 · .COM TLD",t:"The resolver asks a .com Top-Level Domain server. It points the resolver to the authoritative DNS servers for youtube.com.",node:3,path:"M770 230 Q850 230 930 355",x:850,y:292},
+ {title:"YouTube's authoritative DNS answers",status:"IP RECORD FOUND",k:"STEP 4 · AUTHORITATIVE DNS",t:"The authoritative DNS server holds the DNS record for the domain and returns an IP address (or another DNS record that leads to one).",node:4,path:"M1050 355 L1210 355",x:1110,y:355},
+ {title:"The answer returns to your device",status:"ANSWER RETURNED",k:"STEP 5 · RESPONSE",t:"The resolver sends the IP address back to your device and may cache it. Your browser can now connect to the website's server using that address.",node:0,path:"M1210 410 Q700 640 190 410",x:700,y:530}
+];
+let current=0,timer=null;
+const $=id=>document.getElementById(id);
+function pointOnPath(path,p){const temp=document.createElementNS("http://www.w3.org/2000/svg","path");temp.setAttribute("d",path);const len=temp.getTotalLength();return temp.getPointAtLength(Math.max(0,Math.min(1,p))*len)}
+function draw(){
+ const s=steps[current];$("stageTitle").textContent=s.title;$("status").textContent=s.status;$("calloutKicker").textContent=s.k;$("calloutText").textContent=s.t;
+ document.querySelectorAll(".node").forEach((n,i)=>{n.classList.toggle("active",i===s.node&&current>0&&current<5);n.classList.toggle("done",i<current&&i!==0)});
+ document.querySelectorAll(".route").forEach(r=>r.classList.remove("active"));
+ if(s.path){const route=[...document.querySelectorAll(".route")].find(r=>r.getAttribute("d")===s.path);if(route)route.classList.add("active")}
+ const packet=$("packet");if(s.path){packet.classList.add("visible");packet.setAttribute("cx",s.x);packet.setAttribute("cy",s.y)}else packet.classList.remove("visible");
+ $("answer").setAttribute("opacity",current===5?1:0);
+ const pct=Math.round(current/5*100);$("progressBar").style.width=pct+"%";$("progressPct").textContent=pct+"%";$("progressText").textContent=`Step ${current} of 5`;
+ $("back").disabled=current===0;$("next").disabled=current===5;$("play").textContent=timer?"Ⅱ Pause":current===5?"↻ Replay":"▶ Play";
+}
+function stop(){if(timer){clearInterval(timer);timer=null}draw()}
+function go(n){current=Math.max(0,Math.min(5,n));draw();if(current===5)stop()}
+function play(){if(timer){stop();return}if(current===5)current=0;draw();timer=setInterval(()=>{if(current<5){current++;draw()}else stop()},2100);draw()}
+$("resolve").onclick=()=>{stop();current=0;const d=$("domain").value.trim();if(!d){$("calloutText").textContent="Please enter a domain name, such as youtube.com.";return}if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(d)){$("calloutText").textContent="Enter a domain in a format like youtube.com.";return}$("answerText").textContent=d+" → example IP response";play()};
+$("play").onclick=play;$("next").onclick=()=>{stop();go(current+1)};$("back").onclick=()=>{stop();go(current-1)};$("reset").onclick=()=>{stop();go(0)};
+document.querySelectorAll(".node").forEach((n,i)=>n.addEventListener("click",()=>{stop();go(Math.min(i+1,5))}));
+$("domain").addEventListener("keydown",e=>{if(e.key==="Enter")$("resolve").click()});
+draw();
+</script>
+</body>
+</html>
